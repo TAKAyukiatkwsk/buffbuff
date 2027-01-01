@@ -8,6 +8,10 @@ module Buffbuff
   class Command < Thor
     include Thor::Actions
 
+    def self.exit_on_failure?
+      true
+    end
+
     def initialize(args = [], options = {}, config = {})
       super
 

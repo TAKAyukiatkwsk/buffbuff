@@ -27,7 +27,7 @@ $ bundle exec buffbuff post <template_name> -d '2018-12-01T19:00:00+09:00' --arg
 - `-d` is scheduling date on Buffer (String as ISO 8601). Without it, your post is published immediately.
 - `--args` is variables to apply template file. This can be set multiples.
 
-Your post is sent to all channels connected to your Buffer account.
+Your post is sent to all channels of all organizations your API key can access. They are listed before you confirm the post.
 Instagram personal profiles and Facebook groups can't be published automatically, so the Buffer mobile app reminds you to publish by hand.
 
 ## Contributing

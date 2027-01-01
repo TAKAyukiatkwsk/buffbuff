@@ -107,10 +107,11 @@ RSpec.describe Buffbuff::Command do
     context "when answered no" do
       let(:answer) { "n" }
 
-      it "should not access Buffer" do
-        _, status = run_post
+      it "should show channels but not post to them" do
+        out, status = run_post
+        expect(out).to match(/Will be posted to:\n  - twitter \(example\)\n  - mastodon \(example\)/)
         expect(status).to eq(0)
-        expect(Buffbuff::BufferClient).not_to have_received(:new)
+        expect(client).not_to have_received(:create_post)
       end
     end
 

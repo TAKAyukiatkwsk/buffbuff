@@ -4,13 +4,14 @@ module Buffbuff
       # Channels that cannot receive posts via the API
       UNSUPPORTED_SERVICES = %w[startPage whatsapp].freeze
 
-      attr_reader :id, :service, :name, :type
+      attr_reader :id, :service, :name, :type, :organization
 
-      def initialize(id:, service:, name:, type:, disconnected: false)
+      def initialize(id:, service:, name:, type:, organization: nil, disconnected: false)
         @id = id
         @service = service
         @name = name
         @type = type
+        @organization = organization
         @disconnected = disconnected
       end
 
@@ -28,7 +29,7 @@ module Buffbuff
       end
 
       def to_s
-        "#{service} (#{name})"
+        organization ? "#{service} (#{name}) in #{organization}" : "#{service} (#{name})"
       end
     end
   end

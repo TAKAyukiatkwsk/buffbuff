@@ -53,16 +53,7 @@ module Buffbuff
         view[key.to_sym] = value
       end
       body = view.render
-      say("----------------------------------------")
-      say(body)
-      say("----------------------------------------")
-      say(due_at ? "Will be scheduled at: #{options[:d]}" : "Will be posted immediately")
-      unless yes?("Continue to post Buffer with this body? [y/n]", color = :cyan)
-        exit 0
-      end
 
-      # request Buffer API
-      say("Processing to post Buffer...", color = :cyan)
       client = BufferClient.new
       channels = client.channels
       if channels.empty?
@@ -70,6 +61,18 @@ module Buffbuff
         exit 1
       end
 
+      say("----------------------------------------")
+      say(body)
+      say("----------------------------------------")
+      say(due_at ? "Will be scheduled at: #{options[:d]}" : "Will be posted immediately")
+      say("Will be posted to:")
+      channels.each { |channel| say("  - #{channel}") }
+      unless yes?("Continue to post Buffer with this body? [y/n]", color = :cyan)
+        exit 0
+      end
+
+      # request Buffer API
+      say("Processing to post Buffer...", color = :cyan)
       # Buffer API accepts one channel per request, so some of them may fail
       results = channels.map { |channel| post_to_channel(client, channel, body, due_at) }
       if results.all?

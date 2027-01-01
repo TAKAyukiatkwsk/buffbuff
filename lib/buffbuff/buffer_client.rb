@@ -15,7 +15,7 @@ module Buffbuff
 
     ORGANIZATIONS_QUERY = <<-GRAPHQL.freeze
       query GetOrganizations {
-        account { organizations { id } }
+        account { organizations { id name } }
       }
     GRAPHQL
 
@@ -35,9 +35,15 @@ module Buffbuff
     GRAPHQL
 
     def initialize(api_key = ENV["BUFFER_API_KEY"])
-      raise Error, "BUFFER_API_KEY is not set." if api_key.to_s.empty?
+      @api_key = api_key.to_s.strip
+      raise Error, "BUFFER_API_KEY is not set." if @api_key.empty?
+      # Such a key can't be sent as an HTTP header
+      raise Error, "BUFFER_API_KEY contains invalid characters." unless @api_key.b.match?(/\A[\x21-\x7e]+\z/n)
+    end
 
-      @api_key = api_key
+    # Keep the API key out of debug output and error messages
+    def inspect
+      "#<#{self.class}>"
     end
 
     # Channels of all organizations which can receive posts
@@ -45,12 +51,13 @@ module Buffbuff
       organizations = request(ORGANIZATIONS_QUERY)["account"]["organizations"]
       channels = organizations.flat_map do |organization|
         input = { organizationId: organization["id"], filter: { isLocked: false } }
-        request(CHANNELS_QUERY, input: input)["channels"]
+        request(CHANNELS_QUERY, input: input)["channels"].map do |c|
+          Channel.new(id: c["id"], service: c["service"], name: c["name"], type: c["type"],
+                      organization: organization["name"], disconnected: c["isDisconnected"])
+        end
       end
 
-      channels.map { |c|
-        Channel.new(id: c["id"], service: c["service"], name: c["name"], type: c["type"], disconnected: c["isDisconnected"])
-      }.select(&:supported?)
+      channels.select(&:supported?)
     end
 
     # Posts immediately unless due_at (Time) is given

@@ -19,15 +19,31 @@ RSpec.describe Buffbuff::BufferClient do
     expect { described_class.new("") }.to raise_error(described_class::Error, /BUFFER_API_KEY/)
   end
 
+  it "should ignore surrounding whitespace of API key" do
+    stub_request(:post, "https://api.buffer.com/").to_return(body: '{"data":{"account":{"organizations":[]}}}')
+    described_class.new("secret\n").channels
+    expect(WebMock).to have_requested(:post, "https://api.buffer.com/").with(headers: { "Authorization" => "Bearer secret" })
+  end
+
+  it "should reject API key with invalid characters without printing it" do
+    ["secret\r\nX-Foo: 1", "sec ret", "秘密"].each do |key|
+      expect { described_class.new(key) }.to raise_error(described_class::Error, "BUFFER_API_KEY contains invalid characters.")
+    end
+  end
+
+  it "should not expose API key by inspect" do
+    expect(client.inspect).not_to include("secret")
+  end
+
   describe "#channels" do
     it "should return channels of all organizations except unsupported ones" do
-      stub_api("GetOrganizations", { data: { account: { organizations: [{ id: "o1" }, { id: "o2" }] } } })
+      stub_api("GetOrganizations", { data: { account: { organizations: [{ id: "o1", name: "Org 1" }, { id: "o2", name: "Org 2" }] } } })
       stub_api("GetChannels", { data: { channels: [
         { id: "c1", service: "twitter", name: "example", type: "profile", isDisconnected: false },
         { id: "c2", service: "startPage", name: "example", type: "page", isDisconnected: false }
       ] } })
 
-      expect(client.channels.map(&:id)).to eq(["c1", "c1"])
+      expect(client.channels.map(&:to_s)).to eq(["twitter (example) in Org 1", "twitter (example) in Org 2"])
       %w[o1 o2].each do |id|
         expect(WebMock).to have_sent_input("organizationId" => id, "filter" => { "isLocked" => false }).once
       end

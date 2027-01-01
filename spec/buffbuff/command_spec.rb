@@ -10,6 +10,43 @@ RSpec.describe Buffbuff::Command do
     end
   end
 
+  describe "post body" do
+    # Renders the body and answers no to the confirmation
+    def render_body(*args)
+      allow_any_instance_of(Buffbuff::Command).to receive(:yes?).and_return(false)
+      allow(Buffbuff::BufferClient).to receive(:new).and_return(double(channels: ["twitter (example)"]))
+      command = Buffbuff::Command.new([], {args: args}, {app_path: File.join(File.dirname(__FILE__), '..', 'fixtures')})
+      status = nil
+      out = capture(:stdout) do
+        begin
+          command.post('test')
+        rescue SystemExit => e
+          status = e.status
+        end
+      end
+      [out, status]
+    end
+
+    it "should accept values containing =" do
+      out, status = render_body('key1=https://example.com/?a=1&b=2', 'key2=')
+      expect(out).to include("Hello https://example.com/?a=1&b=2. My name is .")
+      expect(status).to eq(0)
+    end
+
+    it "should not escape values as HTML" do
+      out, = render_body('key1=Q&A', %q(key2=<"it's">))
+      expect(out).to include(%q(Hello Q&A. My name is <"it's">.))
+    end
+
+    it "should reject arguments without key or value" do
+      ['key1', '=value', ''].each do |arg|
+        out, status = render_body(arg)
+        expect(out).to include("Invalid argument: #{arg}.")
+        expect(status).to eq(1)
+      end
+    end
+  end
+
   describe "#list" do
     it "should print templates list" do
       allow(Dir).to receive(:glob) { ["templates/aaa.mustache", "templates/bbb.mustache", "templates/ccc.mustache"] }

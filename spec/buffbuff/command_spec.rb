@@ -82,7 +82,7 @@ RSpec.describe Buffbuff::Command do
       stub_request(:get, /#{buffer_api_base_url}\/profiles\.json\?access_token=/).to_return(status: 200, body: profiles_api_response)
       stub_request(:post, /#{buffer_api_base_url}\/updates\/create\.json\?access_token=/).
         to_return(status: 200, body: updates_api_response, headers: {})
-      expect(Thor::LineEditor).to receive(:readline).with("Continue to post Buffer with this body? [y/n] ", :add_to_history => false).and_return("y")
+      expect(Thor::LineEditor).to receive(:readline).with("Continue to post Buffer with this body? [y/n] ", { :add_to_history => false }).and_return("y")
       command = Buffbuff::Command.new([], {args: ['key1=value1', 'key2=value2'], d: '2019-04-04T21:00:00+09:00'}, {app_path: File.join(File.dirname(__FILE__), '..', 'fixtures')})
       out = capture(:stdout) { command.post('test') }
       expect(out).to match(/^Hello value1. My name is value2./)

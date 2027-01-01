@@ -2,7 +2,7 @@
 
 テンプレートを使ってBufferに投稿するCLIツールです。
 
-[![Build Status](https://travis-ci.com/TAKAyukiatkwsk/buffbuff.svg?branch=master)](https://travis-ci.com/TAKAyukiatkwsk/buffbuff)
+[![CI](https://github.com/TAKAyukiatkwsk/buffbuff/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/TAKAyukiatkwsk/buffbuff/actions/workflows/ci.yml)
 
 ## Installation
 

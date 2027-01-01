@@ -2,6 +2,14 @@ require 'spec_helper'
 require 'buffbuff/command'
 
 RSpec.describe Buffbuff::Command do
+  describe ".start" do
+    it "should exit with status 1 on unknown command" do
+      expect {
+        expect { Buffbuff::Command.start(["unknown"]) }.to raise_error(SystemExit) { |e| expect(e.status).to eq(1) }
+      }.to output(/Could not find command "unknown"/).to_stderr
+    end
+  end
+
   describe "#list" do
     it "should print templates list" do
       allow(Dir).to receive(:glob) { ["templates/aaa.mustache", "templates/bbb.mustache", "templates/ccc.mustache"] }

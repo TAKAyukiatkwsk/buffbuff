@@ -34,10 +34,10 @@ module Buffbuff
       }
     GRAPHQL
 
-    def initialize(access_token = ENV["BUFFER_ACCESS_TOKEN"])
-      raise Error, "BUFFER_ACCESS_TOKEN is not set." if access_token.to_s.empty?
+    def initialize(api_key = ENV["BUFFER_API_KEY"])
+      raise Error, "BUFFER_API_KEY is not set." if api_key.to_s.empty?
 
-      @access_token = access_token
+      @api_key = api_key
     end
 
     # Channels of all organizations which can receive posts
@@ -92,7 +92,7 @@ module Buffbuff
 
     def post_json(payload)
       http_request = Net::HTTP::Post.new(ENDPOINT)
-      http_request["Authorization"] = "Bearer #{@access_token}"
+      http_request["Authorization"] = "Bearer #{@api_key}"
       http_request["Content-Type"] = "application/json"
       http_request.body = JSON.generate(payload)
 

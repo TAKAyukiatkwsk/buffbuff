@@ -14,7 +14,7 @@
 - Create an API key on https://publish.buffer.com/settings/api (available on the free plan)
     - It needs permission to read your account and to create posts (`account:read`, `posts:read` and `posts:write`).
     - Access tokens of the legacy Buffer API (`api.bufferapp.com`) don't work.
-- Then set the API key to `BUFFER_ACCESS_TOKEN` environment variable.
+- Then set the API key to `BUFFER_API_KEY` environment variable.
 
 ## Usage
 

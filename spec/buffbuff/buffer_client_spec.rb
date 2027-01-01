@@ -15,8 +15,8 @@ RSpec.describe Buffbuff::BufferClient do
     have_requested(:post, "https://api.buffer.com/").with { |r| JSON.parse(r.body)["variables"]["input"] == input }
   end
 
-  it "should require access token" do
-    expect { described_class.new("") }.to raise_error(described_class::Error, /BUFFER_ACCESS_TOKEN/)
+  it "should require API key" do
+    expect { described_class.new("") }.to raise_error(described_class::Error, /BUFFER_API_KEY/)
   end
 
   describe "#channels" do

@@ -25,77 +25,108 @@ RSpec.describe Buffbuff::Command do
   end
 
   describe "#post" do
-    # FIXME: When raised SystemExit, rspec process also exits
-    it "should post to Buffer" do
-      profiles_api_response = <<-EOT
-      [{ 
-        "avatar" : "http://a3.twimg.com/profile_images/0000000000.png",
-        "created_at" :  1320703028,
-        "default" : true,
-        "formatted_username" : "@example",
-        "id" : "000000000000000000000000",
-        "schedules" : [{ 
-            "days" : [ 
-                "mon",
-                "tue",
-                "wed",
-                "thu",
-                "fri"
-            ],
-            "times" : [ 
-                "12:00",
-                "17:00",
-                "18:00"
-            ]
-        }],
-        "service" : "twitter",
-        "service_id" : "164724445",
-        "service_username" : "example",
-        "statistics" : { 
-            "followers" : 246 
-        },
-        "team_members" : [
-            "000000000000000000000001"
-        ],
-        "timezone" : "Europe/London",
-        "user_id" : "000000000000000000000000"
-      }]
-      EOT
-      updates_api_response = <<-EOT
-      {
-        "success": true,
-        "buffer_count": 10,
-        "buffer_percentage": 20,
-        "updates": [{
-          "id": "000000000000000000000000",
-          "created_at": 1320703582,
-          "day": "Saturday 26th November",
-          "due_at": 1320742680,
-          "due_time": "11:05 am",
-          "media": {
-            "link": "http://google.com",
-            "title": "Google",
-            "description": "The google homepage"
-          },
-          "profile_id": "000000000000000000000000",
-          "profile_service": "twitter",
-          "status": "buffer",
-          "text": "This is an example update",
-          "text_formatted": "This is an example update",
-          "user_id": "000000000000000000000000",
-          "via": "api"
-        }]
-      }
-      EOT
-      stub_request(:get, /#{buffer_api_base_url}\/profiles\.json\?access_token=/).to_return(status: 200, body: profiles_api_response)
-      stub_request(:post, /#{buffer_api_base_url}\/updates\/create\.json\?access_token=/).
-        to_return(status: 200, body: updates_api_response, headers: {})
-      expect(Thor::LineEditor).to receive(:readline).with("Continue to post Buffer with this body? [y/n] ", { :add_to_history => false }).and_return("y")
-      command = Buffbuff::Command.new([], {args: ['key1=value1', 'key2=value2'], d: '2019-04-04T21:00:00+09:00'}, {app_path: File.join(File.dirname(__FILE__), '..', 'fixtures')})
-      out = capture(:stdout) { command.post('test') }
+    let(:args) { { args: ['key1=value1', 'key2=value2'], d: '2019-04-04T21:00:00+09:00' } }
+    let(:command) { Buffbuff::Command.new([], args, {app_path: File.join(File.dirname(__FILE__), '..', 'fixtures')}) }
+    let(:answer) { "y" }
+    let(:client) { instance_double(Buffbuff::BufferClient, channels: channels) }
+    let(:channels) { [channel("1", "twitter"), channel("2", "mastodon")] }
+
+    def channel(id, service, options = {})
+      Buffbuff::BufferClient::Channel.new(**{ id: id, service: service, name: "example", type: "profile" }.merge(options))
+    end
+
+    # Returns output and exit status
+    def run_post(template = 'test')
+      status = 0
+      out = capture(:stdout) do
+        begin
+          command.post(template)
+        rescue SystemExit => e
+          status = e.status
+        end
+      end
+      [out, status]
+    end
+
+    before do
+      allow(Thor::LineEditor).to receive(:readline).and_return(answer)
+      allow(Buffbuff::BufferClient).to receive(:new).and_return(client)
+      allow(client).to receive(:create_post)
+    end
+
+    it "should post to all channels" do
+      out, status = run_post
       expect(out).to match(/^Hello value1. My name is value2./)
       expect(out).to match(/2019-04-04T21:00:00\+09:00/)
       expect(out).to match(/Succeeded/)
+      expect(status).to eq(0)
+      channels.each do |c|
+        expect(client).to have_received(:create_post).
+          with(c, text: "Hello value1. My name is value2.\n", due_at: Time.iso8601('2019-04-04T21:00:00+09:00')).once
+      end
+    end
+
+    it "should post immediately without -d" do
+      args.delete(:d)
+      out, status = run_post
+      expect(out).to match(/Will be posted immediately/)
+      expect(status).to eq(0)
+      expect(client).to have_received(:create_post).with(anything, hash_including(due_at: nil)).twice
+    end
+
+    it "should continue with other channels and exit with status 1 when a channel fails" do
+      allow(client).to receive(:create_post).with(channels[0], anything).and_raise(Buffbuff::BufferClient::Error, "Queue limit reached")
+      out, status = run_post
+      expect(out).to match(/NG: twitter \(example\) - Queue limit reached/)
+      expect(out).to match(/OK: mastodon \(example\)/)
+      expect(out).to match(/Failed to post to 1 of 2 channels/)
+      expect(status).to eq(1)
+    end
+
+    context "with a disconnected channel" do
+      let(:channels) { [channel("1", "twitter", disconnected: true)] }
+
+      it "should not post to it" do
+        out, status = run_post
+        expect(out).to match(/NG: twitter \(example\) - This channel is disconnected/)
+        expect(status).to eq(1)
+        expect(client).not_to have_received(:create_post)
+      end
+    end
+
+    context "without channels" do
+      let(:channels) { [] }
+
+      it "should exit with status 1" do
+        out, status = run_post
+        expect(out).to match(/There is no channel/)
+        expect(status).to eq(1)
+      end
+    end
+
+    context "when answered no" do
+      let(:answer) { "n" }
+
+      it "should not access Buffer" do
+        _, status = run_post
+        expect(status).to eq(0)
+        expect(Buffbuff::BufferClient).not_to have_received(:new)
+      end
+    end
+
+    it "should print API error" do
+      allow(client).to receive(:channels).and_raise(Buffbuff::BufferClient::Error, "Not authorized")
+      out, status = run_post
+      expect(out).to match(/Not authorized/)
+      expect(status).to eq(1)
+    end
+
+    it "should reject invalid date" do
+      args[:d] = "tomorrow"
+      out, status = run_post
+      expect(out).to match(/Invalid date: tomorrow/)
+      expect(status).to eq(1)
+      expect(Buffbuff::BufferClient).not_to have_received(:new)
     end
   end
 end

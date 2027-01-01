@@ -11,9 +11,10 @@
 
 ## Requirements
 
-- Get Buffer access token from https://buffer.com/developers/apps/create
-    - In future, we want to enable to access with OAuth2.
-- Then set access token to `BUFFER_ACCESS_TOKEN` environment variable.
+- Create an API key on https://publish.buffer.com/settings/api (available on the free plan)
+    - It needs permission to read your account and to create posts (`account:read`, `posts:read` and `posts:write`).
+    - Access tokens of the legacy Buffer API (`api.bufferapp.com`) don't work.
+- Then set the API key to `BUFFER_ACCESS_TOKEN` environment variable.
 
 ## Usage
 
@@ -23,8 +24,11 @@ $ touch templates/<template_name>.mustache # and edit mustache file
 $ bundle exec buffbuff post <template_name> -d '2018-12-01T19:00:00+09:00' --args 'series_no=76' 'date=2018年12月15日(土)' 'title=年末LT大会＆ビアバッシュ！' 'description=この機会に一年を振り返りましょう。'
 ```
 
-- `-d` is scheduling date on Buffer (String as ISO 8601)
+- `-d` is scheduling date on Buffer (String as ISO 8601). Without it, your post is published immediately.
 - `--args` is variables to apply template file. This can be set multiples.
+
+Your post is sent to all channels connected to your Buffer account.
+Instagram personal profiles and Facebook groups can't be published automatically, so the Buffer mobile app reminds you to publish by hand.
 
 ## Contributing
 

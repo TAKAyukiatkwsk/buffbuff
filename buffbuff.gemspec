@@ -32,7 +32,6 @@ Gem::Specification.new do |spec|
   spec.require_paths = ["lib"]
 
   spec.add_dependency "thor", "~> 1.4"
-  spec.add_dependency "buffer", "~> 0.1.2"
   spec.add_dependency "mustache", "~>1.1"
 
   spec.add_development_dependency "bundler", ">= 2.2.33"

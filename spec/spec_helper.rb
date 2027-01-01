@@ -26,8 +26,4 @@ RSpec.configure do |config|
 
     result
   end
-
-  def buffer_api_base_url
-    'https://api.bufferapp.com/1'
-  end
 end

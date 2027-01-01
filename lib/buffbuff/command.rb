@@ -36,7 +36,7 @@ module Buffbuff
     desc 'post', 'Post to Buffer'
     method_options :d => :string, :args => :array
     def post(template)
-      set_scheduled_at(options)
+      due_at = parse_due_at(options[:d])
 
       # check template
       template_file = "#{@template_dir}/#{template}#{@template_ext}"
@@ -53,32 +53,38 @@ module Buffbuff
         view[key.to_sym] = value
       end
       body = view.render
+
+      client = BufferClient.new
+      channels = client.channels
+      if channels.empty?
+        say("There is no channel to post in your Buffer account.", color = :red)
+        exit 1
+      end
+
       say("----------------------------------------")
       say(body)
       say("----------------------------------------")
-      say("Will be scheduled at: #{@scheduled_at}")
+      say(due_at ? "Will be scheduled at: #{options[:d]}" : "Will be posted immediately")
+      say("Will be posted to:")
+      channels.each { |channel| say("  - #{channel}") }
       unless yes?("Continue to post Buffer with this body? [y/n]", color = :cyan)
         exit 0
       end
 
       # request Buffer API
       say("Processing to post Buffer...", color = :cyan)
-      client = BufferClient.new
-      profiles = client.profiles
-      result = client.create_update(
-        body: {
-          text: body,
-          profile_ids: profiles.map(&:id),
-          scheduled_at: @scheduled_at
-        }
-      )
-      if result.success
+      # Buffer API accepts one channel per request, so some of them may fail
+      results = channels.map { |channel| post_to_channel(client, channel, body, due_at) }
+      if results.all?
         say("Succeeded to post Buffer!", color = :green)
       else
-        say("Failed to post Buffer! Buffer API error message:", color = :red)
-        say(result.message)
+        say("Failed to post to #{results.count(false)} of #{results.size} channels.", color = :red)
         exit 1
       end
+    rescue BufferClient::Error => e
+      say("Failed to post Buffer! Error message:", color = :red)
+      say(e.message)
+      exit 1
     end
 
     private
@@ -86,12 +92,23 @@ module Buffbuff
       Array(args).map { |arg| arg.split('=') }.to_h
     end
 
-    def set_scheduled_at(options)
-      @scheduled_at = options[:d] || (Time.now + time_offset).xmlschema
+    def post_to_channel(client, channel, body, due_at)
+      raise BufferClient::Error, "This channel is disconnected. Please reconnect it on Buffer." if channel.disconnected?
+
+      client.create_post(channel, text: body, due_at: due_at)
+      note = channel.notification_only? ? " - Buffer app will remind you to publish it by hand" : ""
+      say("  OK: #{channel}#{note}", color = :green)
+      true
+    rescue BufferClient::Error => e
+      say("  NG: #{channel} - #{e.message}", color = :red)
+      false
     end
 
-    def time_offset
-      10
+    def parse_due_at(value)
+      value && Time.iso8601(value)
+    rescue ArgumentError
+      say("Invalid date: #{value}. Please specify it as ISO 8601 (e.g. 2018-12-01T19:00:00+09:00).", color = :red)
+      exit 1
     end
   end
 end

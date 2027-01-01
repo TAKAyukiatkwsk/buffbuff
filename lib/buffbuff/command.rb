@@ -1,8 +1,8 @@
-require 'mustache'
 require 'thor'
 require 'time'
 
 require 'buffbuff/buffer_client'
+require 'buffbuff/plain_text_template'
 
 module Buffbuff
   class Command < Thor
@@ -46,7 +46,7 @@ module Buffbuff
       end
 
       # apply option args to template and generate body
-      view = Mustache.new
+      view = PlainTextTemplate.new
       view.template_file = template_file
       parsed_args = parse_post_args(options[:args])
       parsed_args.each do |key, value|
@@ -89,7 +89,14 @@ module Buffbuff
 
     private
     def parse_post_args(args)
-      Array(args).map { |arg| arg.split('=') }.to_h
+      Array(args).map { |arg|
+        key, value = arg.split('=', 2)
+        if key.to_s.empty? || value.nil?
+          say("Invalid argument: #{arg}. Please specify it as key=value.", color = :red)
+          exit 1
+        end
+        [key, value]
+      }.to_h
     end
 
     def post_to_channel(client, channel, body, due_at)

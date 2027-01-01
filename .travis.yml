@@ -1,7 +1,0 @@
-language: ruby
-rvm:
-  - 2.6
-before_install:
-  - gem install bundler -v 2.4.22
-env:
-  - BUFFER_ACCESS_TOKEN=test
